@@ -18,6 +18,8 @@ use UnitEnum;
 
 final readonly class JsonEventSerializer implements EventSerializer
 {
+    private const string DATE_FORMAT = 'Y-m-d\TH:i:s.uP';
+
     public function serialize(DomainEvent $event): string
     {
         /** @var array<string, mixed> $data */
@@ -52,7 +54,7 @@ final readonly class JsonEventSerializer implements EventSerializer
         }
 
         if ($value instanceof DateTimeInterface) {
-            return $value->format(DateTimeImmutable::ATOM);
+            return $value->format(self::DATE_FORMAT);
         }
 
         if ($value instanceof BackedEnum) {
@@ -116,11 +118,22 @@ final readonly class JsonEventSerializer implements EventSerializer
         foreach ($reflection->getProperties() as $property) {
             $name = $property->getName();
 
-            if ($property->isInitialized($instance) || !array_key_exists($name, $data)) {
+            if (!array_key_exists($name, $data)) {
                 continue;
             }
 
             $denormalized = $this->denormalizePropertyValue($property, $data[$name]);
+
+            if ($property->isReadOnly() && $property->isInitialized($instance)) {
+                if ($property->getValue($instance) === $denormalized) {
+                    continue;
+                }
+
+                // Utworzenie czystej instancji lub przypisanie przez tablicę rzutowaną dla właściwości readonly z domyślną wartością
+                $property->setRawValue($instance, $denormalized);
+                continue;
+            }
+
             $property->setValue($instance, $denormalized);
         }
 
