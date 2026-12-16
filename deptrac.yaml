@@ -3,6 +3,11 @@ deptrac:
     - ./src
 
   layers:
+    - name: Proton
+      collectors:
+        - type: classLike
+          value: ^Proton\\.*
+
     - name: Domain
       collectors:
         - type: classLike
@@ -24,11 +29,14 @@ deptrac:
           value: ^Neutron\\Repository\\.*
 
   ruleset:
-    Domain: []
-    EventStore: []
+    Domain:
+      - Proton
+    EventStore:
+      - Proton
     Snapshot:
       - Domain
     Repository:
+      - Proton
       - Domain
       - EventStore
       - Snapshot
