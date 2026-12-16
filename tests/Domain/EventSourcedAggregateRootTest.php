@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Neutron\Tests\Domain;
 
+use DomainException;
 use Neutron\Domain\EventSourcedAggregateRoot;
 use PHPUnit\Framework\TestCase;
 use Proton\Event\DomainEvent;
@@ -38,6 +39,25 @@ final class EventSourcedAggregateRootTest extends TestCase
         self::assertSame('counter-99', $aggregate->aggregateId());
         self::assertSame(130, $aggregate->value());
         self::assertSame(2, $aggregate->playhead());
+        self::assertSame([], $aggregate->pullEvents());
+    }
+
+    public function testDoesNotIncrementPlayheadOrRecordEventWhenApplyThrows(): void
+    {
+        $aggregate = TestCounterAggregate::create('counter-err', 10);
+        $aggregate->pullEvents();
+
+        self::assertSame(0, $aggregate->playhead());
+
+        try {
+            $aggregate->increment(-50);
+            self::fail('Expected DomainException was not thrown.');
+        } catch (DomainException $e) {
+            self::assertSame('Increment must be positive.', $e->getMessage());
+        }
+
+        self::assertSame(0, $aggregate->playhead());
+        self::assertSame(10, $aggregate->value());
         self::assertSame([], $aggregate->pullEvents());
     }
 }
@@ -94,6 +114,10 @@ final class TestCounterAggregate extends EventSourcedAggregateRoot
 
     protected function applyCounterIncremented(CounterIncremented $event): void
     {
+        if ($event->amount <= 0) {
+            throw new DomainException('Increment must be positive.');
+        }
+
         $this->value += $event->amount;
     }
 }
