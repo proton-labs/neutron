@@ -89,13 +89,13 @@ final readonly class PdoEventStore implements EventStore
                 $this->pdo->commit();
             }
         } catch (ConcurrencyException $e) {
-            if ($startedTransaction && $this->pdo->inTransaction()) {
+            if ($startedTransaction) {
                 $this->pdo->rollBack();
             }
 
             throw $e;
         } catch (PDOException $e) {
-            if ($startedTransaction && $this->pdo->inTransaction()) {
+            if ($startedTransaction) {
                 $this->pdo->rollBack();
             }
 

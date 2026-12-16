@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Neutron\Serialization;
 
 use DateTimeImmutable;
-use InvalidArgumentException;
 use Proton\Event\DomainEvent;
 use ReflectionClass;
 use ReflectionNamedType;
@@ -30,9 +29,6 @@ final readonly class JsonEventSerializer implements EventSerializer
 
     public function deserialize(string $eventClass, string $payload): DomainEvent
     {
-        if (!is_a($eventClass, DomainEvent::class, true)) {
-            throw new InvalidArgumentException(sprintf('Class "%s" must extend %s.', $eventClass, DomainEvent::class));
-        }
 
         /** @var mixed $decoded */
         $decoded = json_decode($payload, true, 512, JSON_THROW_ON_ERROR);
@@ -47,7 +43,7 @@ final readonly class JsonEventSerializer implements EventSerializer
         foreach ($reflection->getProperties() as $property) {
             $name = $property->getName();
 
-            if (!array_key_exists($name, $decoded)) {
+            if ($property->isInitialized($instance) || !array_key_exists($name, $decoded)) {
                 continue;
             }
 
