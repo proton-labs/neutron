@@ -46,6 +46,29 @@ final class ProjectionManagerTest extends TestCase
 
         self::assertSame(['w-1' => 150, 'w-2' => 300], $corruptedReadModel->balances());
     }
+
+    public function testRebuildsAllEventsGloballyAcrossAggregatesIncludingSqlitePdo(): void
+    {
+        $pdo = new \PDO('sqlite::memory:');
+        $pdoStore = new \Neutron\EventStore\PdoEventStore($pdo);
+        $pdoStore->createSchema();
+
+        /** @var EventSourcedRepository<TestWallet> $repository */
+        $repository = new EventSourcedRepository(TestWallet::class, $pdoStore);
+
+        $w1 = TestWallet::open('pdo-1', 50);
+        $w2 = TestWallet::open('pdo-2', 120);
+        $w1->deposit(30);
+
+        $repository->save($w1);
+        $repository->save($w2);
+
+        $readModel = new WalletBalanceReadModel();
+        $manager = new ProjectionManager($pdoStore);
+        $manager->rebuildAll($readModel);
+
+        self::assertSame(['pdo-1' => 80, 'pdo-2' => 120], $readModel->balances());
+    }
 }
 
 final class WalletBalanceReadModel extends AbstractProjector
