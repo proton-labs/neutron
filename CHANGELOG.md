@@ -19,6 +19,12 @@ Complete rewrite targeting **PHP 8.6+** on top of `proton-labs/proton:^2.0`.
 - Add PHPStan (`level: max` + `strict-rules`), Deptrac architecture verification, and PHPUnit 12 test suite
 - Add C4 architecture model diagrams, Architecture Decision Records (ADRs), and automated GitHub Actions CI/Release workflows
 
+## [2.2.0] - 2026-12-16
+
+### Features
+
+- **projection**: add Projections, Read Models and global EventStore stream replay (#3) (f4ed089)
+
 ## [2.1.0] - 2026-12-16
 
 ### Features
