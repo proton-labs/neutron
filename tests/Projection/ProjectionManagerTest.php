@@ -69,6 +69,23 @@ final class ProjectionManagerTest extends TestCase
 
         self::assertSame(['pdo-1' => 80, 'pdo-2' => 120], $readModel->balances());
     }
+
+    public function testThrowsWhenRebuildAllCalledWithStoreNotSupportingGlobalStream(): void
+    {
+        $basicStore = new class implements \Neutron\EventStore\EventStore {
+            public function append(string $aggregateId, array $events, ?int $expectedPlayhead = null): void {}
+
+            public function load(string $aggregateId, int $fromPlayhead = 0): array
+            {
+                return [];
+            }
+        };
+
+        $manager = new ProjectionManager($basicStore);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $manager->rebuildAll(new WalletBalanceReadModel());
+    }
 }
 
 final class WalletBalanceReadModel extends AbstractProjector
