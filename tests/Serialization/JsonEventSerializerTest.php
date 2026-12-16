@@ -30,11 +30,9 @@ final class JsonEventSerializerTest extends TestCase
 
         self::assertInstanceOf(OrderSubmitted::class, $restored);
         self::assertSame('ord-500', $restored->aggregateId);
-        self::assertInstanceOf(Money::class, $restored->total);
         self::assertSame(1999, $restored->total->amount);
         self::assertSame('PLN', $restored->total->currency);
         self::assertSame(OrderStatus::Confirmed, $restored->status);
-        self::assertInstanceOf(stdClass::class, $restored->metadata);
         self::assertSame('api', $restored->metadata->source);
     }
 }

@@ -103,13 +103,8 @@ final readonly class JsonEventSerializer implements EventSerializer
     private function denormalizeObject(string $className, array $data): object
     {
         if ($className === stdClass::class) {
-            $obj = new stdClass();
-            foreach ($data as $key => $val) {
-                $obj->{$key} = is_array($val) ? (object) $val : $val;
-            }
-
-            /** @var T $obj */
-            return $obj;
+            /** @var T */
+            return $this->denormalizeStdClass($data);
         }
 
         $reflection = new ReflectionClass($className);
@@ -127,6 +122,19 @@ final readonly class JsonEventSerializer implements EventSerializer
         }
 
         return $instance;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function denormalizeStdClass(array $data): stdClass
+    {
+        $obj = new stdClass();
+        foreach ($data as $key => $val) {
+            $obj->{$key} = is_array($val) ? (object) $val : $val;
+        }
+
+        return $obj;
     }
 
     private function denormalizePropertyValue(ReflectionProperty $property, mixed $rawValue): mixed
