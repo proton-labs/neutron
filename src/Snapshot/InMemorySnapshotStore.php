@@ -4,39 +4,32 @@ declare(strict_types=1);
 
 namespace Neutron\Snapshot;
 
-use Neutron\Domain\EventSourcedAggregateRoot;
+use RuntimeException;
 
 final class InMemorySnapshotStore implements SnapshotStore
 {
-    /** @var array<string, array{aggregateId: string, playhead: int, payload: string, createdAt: \DateTimeImmutable}> */
-    private array $snapshots = [];
+    /** @var array<string, string> */
+    private array $serializedSnapshots = [];
 
     public function save(Snapshot $snapshot): void
     {
-        $this->snapshots[$snapshot->aggregateId] = [
-            'aggregateId' => $snapshot->aggregateId,
-            'playhead' => $snapshot->playhead,
-            'payload' => serialize($snapshot->aggregate),
-            'createdAt' => $snapshot->createdAt,
-        ];
+        $this->serializedSnapshots[$snapshot->aggregateId] = serialize($snapshot);
     }
 
     public function load(string $aggregateId): ?Snapshot
     {
-        $record = $this->snapshots[$aggregateId] ?? null;
+        $payload = $this->serializedSnapshots[$aggregateId] ?? null;
 
-        if ($record === null) {
+        if ($payload === null) {
             return null;
         }
 
-        $aggregate = unserialize($record['payload']);
-        assert($aggregate instanceof EventSourcedAggregateRoot);
+        $restored = unserialize($payload);
 
-        return new Snapshot(
-            $record['aggregateId'],
-            $record['playhead'],
-            $aggregate,
-            $record['createdAt'],
-        );
+        if (!$restored instanceof Snapshot) {
+            throw new RuntimeException(sprintf('Corrupted snapshot payload for aggregate "%s".', $aggregateId));
+        }
+
+        return $restored;
     }
 }
