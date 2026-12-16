@@ -8,6 +8,11 @@ deptrac:
         - type: classLike
           value: ^Proton\\.*
 
+    - name: Serialization
+      collectors:
+        - type: classLike
+          value: ^Neutron\\Serialization\\.*
+
     - name: Domain
       collectors:
         - type: classLike
@@ -29,10 +34,13 @@ deptrac:
           value: ^Neutron\\Repository\\.*
 
   ruleset:
+    Serialization:
+      - Proton
     Domain:
       - Proton
     EventStore:
       - Proton
+      - Serialization
     Snapshot:
       - Domain
     Repository:

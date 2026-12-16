@@ -9,6 +9,7 @@ Event Sourcing, Event Store & Snapshots library built on top of **[proton-labs/p
 ## Features
 
 - **Event-Sourced Aggregates** — `EventSourcedAggregateRoot` extending `Proton\Domain\AggregateRoot` with `playhead` tracking, `replay()`, and `reconstituteFromHistory()`
+- **PDO Persistence** — `PdoEventStore` and `PdoSnapshotStore` with `JsonEventSerializer` (SQLite, PostgreSQL, MySQL)
 - **Event Store & Optimistic Concurrency** — `EventStore` contract, `ConcurrencyException`, and `InMemoryEventStore`
 - **Snapshots** — `Snapshot` value object, `SnapshotStore` contract, and `InMemorySnapshotStore` with reference isolation
 - **Generic Repository** — `EventSourcedRepository<T>` combining `EventStore`, interval-based `SnapshotStore`, and automatic `EventBus` publishing
@@ -122,6 +123,33 @@ $repository->save($wallet);
 
 // Loads from latest snapshot (if any) and replays only remaining delta events
 $restored = $repository->load('wallet-100');
+```
+
+### 3. Persist with PDO (SQLite, PostgreSQL, MySQL)
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Neutron\EventStore\PdoEventStore;
+use Neutron\Repository\EventSourcedRepository;
+use Neutron\Snapshot\PdoSnapshotStore;
+
+$pdo = new PDO('sqlite::memory:');
+
+$eventStore = new PdoEventStore($pdo);
+$eventStore->createSchema();
+
+$snapshotStore = new PdoSnapshotStore($pdo);
+$snapshotStore->createSchema();
+
+/** @var EventSourcedRepository<Wallet> $repository */
+$repository = new EventSourcedRepository(
+    aggregateClass: Wallet::class,
+    eventStore: $eventStore,
+    snapshotStore: $snapshotStore,
+);
 ```
 
 ## Architecture & Documentation
