@@ -100,8 +100,11 @@ final readonly class PdoEventStore implements EventStore
             }
 
             if ($e->getCode() === '23000' || $e->getCode() === '23505') {
-                $actual = $this->fetchCurrentPlayhead($aggregateId);
-                throw ConcurrencyException::versionMismatch($aggregateId, $expectedPlayhead ?? -1, $actual);
+                throw new ConcurrencyException(
+                    sprintf('Concurrency conflict for aggregate "%s" at expected playhead %d.', $aggregateId, $expectedPlayhead ?? -1),
+                    0,
+                    $e,
+                );
             }
 
             throw $e;
