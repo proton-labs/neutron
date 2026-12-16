@@ -19,19 +19,9 @@ abstract class EventSourcedAggregateRoot extends AggregateRoot
 
     protected function recordThat(DomainEvent $event): void
     {
-        $this->playhead++;
         $this->apply($event);
+        $this->playhead++;
         $this->record($event);
-    }
-
-    /**
-     * @param list<DomainEvent> $events
-     */
-    public function restoreUncommittedEvents(array $events): void
-    {
-        foreach ($events as $event) {
-            $this->record($event);
-        }
     }
 
     /**
@@ -40,8 +30,8 @@ abstract class EventSourcedAggregateRoot extends AggregateRoot
     public function replay(iterable $events): void
     {
         foreach ($events as $event) {
-            $this->playhead++;
             $this->apply($event);
+            $this->playhead++;
         }
     }
 
