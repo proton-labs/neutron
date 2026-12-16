@@ -18,6 +18,7 @@ final readonly class PdoEventStore implements EventStore
         private PDO $pdo,
         private EventSerializer $serializer = new JsonEventSerializer(),
         private string $tableName = 'neutron_events',
+        private int $batchSize = 500,
     ) {
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     }
@@ -132,16 +133,56 @@ final readonly class PdoEventStore implements EventStore
         $events = [];
 
         foreach ($rows as $row) {
-            $eventClass = $row['event_type'];
-
-            if (!is_a($eventClass, DomainEvent::class, true)) {
-                throw new RuntimeException(sprintf('Unknown or invalid event class "%s" stored in database.', $eventClass));
-            }
-
-            $events[] = $this->serializer->deserialize($eventClass, $row['payload']);
+            $events[] = $this->deserializeRow($row);
         }
 
         return $events;
+    }
+
+    public function loadAll(): iterable
+    {
+        $lastId = 0;
+        $limit = max(1, $this->batchSize);
+
+        $stmt = $this->pdo->prepare(sprintf(
+            'SELECT id, event_type, payload FROM %s WHERE id > :last_id ORDER BY id ASC LIMIT %d',
+            $this->tableName,
+            $limit,
+        ));
+
+        while (true) {
+            $stmt->execute(['last_id' => $lastId]);
+
+            /** @var list<array{id: int|string, event_type: string, payload: string}> $rows */
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            if ($rows === []) {
+                break;
+            }
+
+            foreach ($rows as $row) {
+                $lastId = (int) $row['id'];
+                yield $this->deserializeRow($row);
+            }
+
+            if (count($rows) < $limit) {
+                break;
+            }
+        }
+    }
+
+    /**
+     * @param array{event_type: string, payload: string} $row
+     */
+    private function deserializeRow(array $row): DomainEvent
+    {
+        $eventClass = $row['event_type'];
+
+        if (!is_a($eventClass, DomainEvent::class, true)) {
+            throw new RuntimeException(sprintf('Unknown or invalid event class "%s" stored in database.', $eventClass));
+        }
+
+        return $this->serializer->deserialize($eventClass, $row['payload']);
     }
 
     private function fetchCurrentPlayhead(string $aggregateId): int

@@ -11,6 +11,9 @@ final class InMemoryEventStore implements EventStore
     /** @var array<string, list<DomainEvent>> */
     private array $streams = [];
 
+    /** @var list<DomainEvent> */
+    private array $globalStream = [];
+
     public function append(string $aggregateId, array $events, ?int $expectedPlayhead = null): void
     {
         if ($events === []) {
@@ -25,6 +28,7 @@ final class InMemoryEventStore implements EventStore
         }
 
         $this->streams[$aggregateId] = [...$currentStream, ...$events];
+        $this->globalStream = [...$this->globalStream, ...$events];
     }
 
     public function load(string $aggregateId, int $fromPlayhead = 0): array
@@ -36,5 +40,10 @@ final class InMemoryEventStore implements EventStore
         }
 
         return array_slice($stream, $fromPlayhead);
+    }
+
+    public function loadAll(): iterable
+    {
+        yield from $this->globalStream;
     }
 }
