@@ -4,34 +4,39 @@ declare(strict_types=1);
 
 namespace Neutron\Snapshot;
 
+use Neutron\Domain\EventSourcedAggregateRoot;
+
 final class InMemorySnapshotStore implements SnapshotStore
 {
-    /** @var array<string, Snapshot> */
+    /** @var array<string, array{aggregateId: string, playhead: int, payload: string, createdAt: \DateTimeImmutable}> */
     private array $snapshots = [];
 
     public function save(Snapshot $snapshot): void
     {
-        $this->snapshots[$snapshot->aggregateId] = new Snapshot(
-            $snapshot->aggregateId,
-            $snapshot->playhead,
-            clone $snapshot->aggregate,
-            $snapshot->createdAt,
-        );
+        $this->snapshots[$snapshot->aggregateId] = [
+            'aggregateId' => $snapshot->aggregateId,
+            'playhead' => $snapshot->playhead,
+            'payload' => serialize($snapshot->aggregate),
+            'createdAt' => $snapshot->createdAt,
+        ];
     }
 
     public function load(string $aggregateId): ?Snapshot
     {
-        $snapshot = $this->snapshots[$aggregateId] ?? null;
+        $record = $this->snapshots[$aggregateId] ?? null;
 
-        if ($snapshot === null) {
+        if ($record === null) {
             return null;
         }
 
+        $aggregate = unserialize($record['payload']);
+        assert($aggregate instanceof EventSourcedAggregateRoot);
+
         return new Snapshot(
-            $snapshot->aggregateId,
-            $snapshot->playhead,
-            clone $snapshot->aggregate,
-            $snapshot->createdAt,
+            $record['aggregateId'],
+            $record['playhead'],
+            $aggregate,
+            $record['createdAt'],
         );
     }
 }

@@ -25,6 +25,16 @@ abstract class EventSourcedAggregateRoot extends AggregateRoot
     }
 
     /**
+     * @param list<DomainEvent> $events
+     */
+    public function restoreUncommittedEvents(array $events): void
+    {
+        foreach ($events as $event) {
+            $this->record($event);
+        }
+    }
+
+    /**
      * @param iterable<DomainEvent> $events
      */
     public function replay(iterable $events): void

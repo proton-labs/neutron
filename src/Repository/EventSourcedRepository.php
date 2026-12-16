@@ -10,6 +10,7 @@ use Neutron\EventStore\EventStore;
 use Neutron\Snapshot\Snapshot;
 use Neutron\Snapshot\SnapshotStore;
 use Proton\Event\EventBus;
+use Throwable;
 
 /**
  * @template T of EventSourcedAggregateRoot
@@ -54,7 +55,13 @@ final readonly class EventSourcedRepository
         $currentPlayhead = $aggregate->playhead();
         $expectedPlayhead = $currentPlayhead - count($events);
 
-        $this->eventStore->append($aggregateId, $events, $expectedPlayhead);
+        try {
+            $this->eventStore->append($aggregateId, $events, $expectedPlayhead);
+        } catch (Throwable $exception) {
+            $aggregate->restoreUncommittedEvents($events);
+
+            throw $exception;
+        }
 
         if ($this->snapshotStore !== null && $this->shouldTakeSnapshot($expectedPlayhead, $currentPlayhead)) {
             $this->snapshotStore->save(new Snapshot($aggregateId, $currentPlayhead, $aggregate));
