@@ -56,4 +56,14 @@ abstract class EventSourcedAggregateRoot extends AggregateRoot
             $method->invoke($this, $event);
         }
     }
+
+    /**
+     * @param list<DomainEvent> $events
+     */
+    public function restoreEvents(array $events): void
+    {
+        foreach ($events as $event) {
+            $this->record($event);
+        }
+    }
 }
