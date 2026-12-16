@@ -6,7 +6,7 @@
     "repositories": [
         {
             "type": "vcs",
-            "url": "https://https://github.com"
+            "url": "https://github.com/proton-labs/proton.git"
         }
     ],
     "require": {
