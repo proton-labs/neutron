@@ -3,3 +3,5 @@
 .phpstan.cache
 .deptrac.cache
 .DS_Store
+/.idea/
+/composer.lock
