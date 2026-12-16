@@ -18,3 +18,10 @@ Complete rewrite targeting **PHP 8.6+** on top of `proton-labs/proton:^2.0`.
 - Add PHP 8.6 Docker & Docker Compose development environment
 - Add PHPStan (`level: max` + `strict-rules`), Deptrac architecture verification, and PHPUnit 12 test suite
 - Add C4 architecture model diagrams, Architecture Decision Records (ADRs), and automated GitHub Actions CI/Release workflows
+
+## [2.1.0] - 2026-12-16
+
+### Features
+
+- **persistence**: add PDO EventStore, SnapshotStore and JSON serializer (#2) (0eb4e07)
+
