@@ -13,6 +13,12 @@ final readonly class ProjectionManager
         private EventStore $eventStore,
     ) {}
 
+    public function rebuildAll(Projector $projector): void
+    {
+        $projector->reset();
+        $this->projectEvents($projector, $this->eventStore->loadAll());
+    }
+
     /**
      * @param iterable<string> $aggregateIds
      */
@@ -21,8 +27,7 @@ final readonly class ProjectionManager
         $projector->reset();
 
         foreach ($aggregateIds as $aggregateId) {
-            $events = $this->eventStore->load($aggregateId);
-            $this->projectEvents($projector, $events);
+            $this->projectEvents($projector, $this->eventStore->load($aggregateId));
         }
     }
 
