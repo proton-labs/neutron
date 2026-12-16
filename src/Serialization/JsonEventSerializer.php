@@ -36,7 +36,13 @@ final readonly class JsonEventSerializer implements EventSerializer
         }
 
         /** @var array<string, mixed> $decoded */
-        return $this->denormalizeObject($eventClass, $decoded);
+        $event = $this->denormalizeObject($eventClass, $decoded);
+
+        if (!$event instanceof DomainEvent) {
+            throw new RuntimeException(sprintf('Deserialized class "%s" is not a DomainEvent.', $eventClass));
+        }
+
+        return $event;
     }
 
     private function normalizeValue(mixed $value): mixed
@@ -95,15 +101,12 @@ final readonly class JsonEventSerializer implements EventSerializer
     }
 
     /**
-     * @template T of object
-     * @param class-string<T> $className
+     * @param class-string $className
      * @param array<string, mixed> $data
-     * @return T
      */
     private function denormalizeObject(string $className, array $data): object
     {
         if ($className === stdClass::class) {
-            /** @var T */
             return $this->denormalizeStdClass($data);
         }
 
