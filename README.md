@@ -1,8 +1,8 @@
 # Neutron
 
-[![PDS Skeleton](https://shields.io)](https://github.com)
-[![PHP Version](https://shields.io)](https://php.net)
-[![License](https://shields.io)](LICENSE)
+[![PDS Skeleton](https://img.shields.io/badge/pds-skeleton-blue.svg?style=flat)](https://github.com/php-pds/skeleton)
+[![PHP Version](https://img.shields.io/badge/%5E8.6-blue?logo=php&label=php&color=%23777BB4)](https://php.net)
+[![GitHub License](https://img.shields.io/github/license/proton-labs/proton)](LICENSE)
 
 Event Sourcing, Event Store & Snapshots library built on top of **[proton-labs/proton](https://github.com)** for **PHP 8.6+**.
 
@@ -145,4 +145,4 @@ docker compose run --rm php composer check
 
 ## License
 
-MIT
+[![GitHub License](https://img.shields.io/github/license/proton-labs/proton)](LICENSE)
