@@ -20,14 +20,18 @@ final readonly class PdoSnapshotStore implements SnapshotStore
 
     public function createSchema(): void
     {
+        $driver = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $payloadType = $driver === 'mysql' ? 'LONGTEXT' : 'TEXT';
+
         $sql = sprintf(
             'CREATE TABLE IF NOT EXISTS %s (
                 aggregate_id VARCHAR(191) PRIMARY KEY,
                 playhead INT NOT NULL,
-                payload TEXT NOT NULL,
+                payload %s NOT NULL,
                 created_at VARCHAR(64) NOT NULL
             )',
             $this->tableName,
+            $payloadType,
         );
 
         $this->pdo->exec($sql);
