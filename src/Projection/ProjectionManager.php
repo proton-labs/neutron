@@ -27,7 +27,8 @@ final readonly class ProjectionManager
         $projector->reset();
 
         foreach ($aggregateIds as $aggregateId) {
-            $this->projectEvents($projector, $this->eventStore->load($aggregateId));
+            $events = $this->eventStore->load($aggregateId);
+            $this->projectEvents($projector, $events);
         }
     }
 
