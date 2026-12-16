@@ -12,6 +12,8 @@ Event Sourcing, Event Store & Snapshots library built on top of **[proton-labs/p
 - **PDO Persistence** — `PdoEventStore` and `PdoSnapshotStore` with `JsonEventSerializer` (SQLite, PostgreSQL, MySQL)
 - **Event Store & Optimistic Concurrency** — `EventStore` contract, `ConcurrencyException`, and `InMemoryEventStore`
 - **Snapshots** — `Snapshot` value object, `SnapshotStore` contract, and `InMemorySnapshotStore` with reference isolation
+- **Projections & Read Models** — `Projector`, `AbstractProjector`, and `ProjectionManager` with full stream `rebuildAll()`
+- **Projections & Read Models** — `Projector`, `AbstractProjector`, and `ProjectionManager` with full stream `rebuildAll()`
 - **Generic Repository** — `EventSourcedRepository<T>` combining `EventStore`, interval-based `SnapshotStore`, and automatic `EventBus` publishing
 - **Architecture & Quality** — verified with PHPStan (`level: max`), Deptrac, and PHPUnit 12
 
@@ -150,6 +152,90 @@ $repository = new EventSourcedRepository(
     eventStore: $eventStore,
     snapshotStore: $snapshotStore,
 );
+```
+
+### 4. Projections & Read Model Rebuilds
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Neutron\Projection\AbstractProjector;
+use Neutron\Projection\ProjectionManager;
+
+final class WalletSummaryProjector extends AbstractProjector
+{
+    /** @var array<string, int> */
+    private array $balances = [];
+
+    public function reset(): void
+    {
+        $this->balances = [];
+    }
+
+    protected function applyWalletOpened(WalletOpened $event): void
+    {
+        $this->balances[$event->aggregateId] = $event->initialBalance;
+    }
+
+    protected function applyMoneyDeposited(MoneyDeposited $event): void
+    {
+        $this->balances[$event->aggregateId] = ($this->balances[$event->aggregateId] ?? 0) + $event->amount;
+    }
+}
+
+$projector = new WalletSummaryProjector();
+
+// Subscribe to live events on EventBus
+$eventBus->subscribe(WalletOpened::class, $projector);
+$eventBus->subscribe(MoneyDeposited::class, $projector);
+
+// Or rebuild the entire read model from scratch using EventStore
+$manager = new ProjectionManager($eventStore);
+$manager->rebuildAll($projector);
+```
+
+### 4. Projections & Read Model Rebuilds
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use Neutron\Projection\AbstractProjector;
+use Neutron\Projection\ProjectionManager;
+
+final class WalletSummaryProjector extends AbstractProjector
+{
+    /** @var array<string, int> */
+    private array $balances = [];
+
+    public function reset(): void
+    {
+        $this->balances = [];
+    }
+
+    protected function applyWalletOpened(WalletOpened $event): void
+    {
+        $this->balances[$event->aggregateId] = $event->initialBalance;
+    }
+
+    protected function applyMoneyDeposited(MoneyDeposited $event): void
+    {
+        $this->balances[$event->aggregateId] = ($this->balances[$event->aggregateId] ?? 0) + $event->amount;
+    }
+}
+
+$projector = new WalletSummaryProjector();
+
+// Subscribe to live events on EventBus
+$eventBus->subscribe(WalletOpened::class, $projector);
+$eventBus->subscribe(MoneyDeposited::class, $projector);
+
+// Or rebuild the entire read model from scratch using EventStore
+$manager = new ProjectionManager($eventStore);
+$manager->rebuildAll($projector);
 ```
 
 ## Architecture & Documentation

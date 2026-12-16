@@ -28,6 +28,11 @@ deptrac:
         - type: classLike
           value: ^Neutron\\Snapshot\\.*
 
+    - name: Projection
+      collectors:
+        - type: classLike
+          value: ^Neutron\\Projection\\.*
+
     - name: Repository
       collectors:
         - type: classLike
@@ -43,6 +48,9 @@ deptrac:
       - Serialization
     Snapshot:
       - Domain
+    Projection:
+      - Proton
+      - EventStore
     Repository:
       - Proton
       - Domain
