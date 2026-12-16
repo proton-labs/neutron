@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Neutron\Serialization;
 
 use BackedEnum;
+use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Proton\Event\DomainEvent;
@@ -129,7 +130,6 @@ final readonly class JsonEventSerializer implements EventSerializer
                     continue;
                 }
 
-                // Utworzenie czystej instancji lub przypisanie przez tablicę rzutowaną dla właściwości readonly z domyślną wartością
                 $property->setRawValue($instance, $denormalized);
                 continue;
             }
@@ -146,11 +146,26 @@ final readonly class JsonEventSerializer implements EventSerializer
     private function denormalizeStdClass(array $data): stdClass
     {
         $obj = new stdClass();
+
         foreach ($data as $key => $val) {
-            $obj->{$key} = is_array($val) ? (object) $val : $val;
+            $obj->{$key} = $this->denormalizeStdClassValue($val);
         }
 
         return $obj;
+    }
+
+    private function denormalizeStdClassValue(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+
+        if (array_is_list($value)) {
+            return array_map($this->denormalizeStdClassValue(...), $value);
+        }
+
+        /** @var array<string, mixed> $value */
+        return $this->denormalizeStdClass($value);
     }
 
     private function denormalizePropertyValue(ReflectionProperty $property, mixed $rawValue): mixed
@@ -173,7 +188,11 @@ final readonly class JsonEventSerializer implements EventSerializer
         /** @var class-string $typeName */
         $typeName = $type->getName();
 
-        if (is_a($typeName, DateTimeImmutable::class, true) && is_string($rawValue)) {
+        if ($typeName === DateTime::class && is_string($rawValue)) {
+            return new DateTime($rawValue);
+        }
+
+        if (($typeName === DateTimeInterface::class || is_a($typeName, DateTimeImmutable::class, true)) && is_string($rawValue)) {
             return new DateTimeImmutable($rawValue);
         }
 
