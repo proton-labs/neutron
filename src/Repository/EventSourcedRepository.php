@@ -9,23 +9,26 @@ use Neutron\Domain\EventSourcedAggregateRoot;
 use Neutron\EventStore\EventStore;
 use Neutron\Snapshot\Snapshot;
 use Neutron\Snapshot\SnapshotStore;
+use Proton\Event\DomainEvent;
 use Proton\Event\EventBus;
-use Throwable;
 
 /**
  * @template T of EventSourcedAggregateRoot
  */
-final readonly class EventSourcedRepository
+final class EventSourcedRepository
 {
+    /** @var array<string, list<DomainEvent>> */
+    private array $uncommittedPostAppend = [];
+
     /**
      * @param class-string<T> $aggregateClass
      */
     public function __construct(
-        private string $aggregateClass,
-        private EventStore $eventStore,
-        private ?EventBus $eventBus = null,
-        private ?SnapshotStore $snapshotStore = null,
-        private int $snapshotInterval = 50,
+        private readonly string $aggregateClass,
+        private readonly EventStore $eventStore,
+        private readonly ?EventBus $eventBus = null,
+        private readonly ?SnapshotStore $snapshotStore = null,
+        private readonly int $snapshotInterval = 50,
     ) {
         if ($this->snapshotInterval < 1) {
             throw new InvalidArgumentException('Snapshot interval must be at least 1.');
@@ -45,29 +48,38 @@ final readonly class EventSourcedRepository
             ));
         }
 
-        $events = $aggregate->pullEvents();
+        $aggregateId = $aggregate->aggregateId();
+        $newEvents = $aggregate->pullEvents();
+        $pendingPostAppend = $this->uncommittedPostAppend[$aggregateId] ?? [];
 
-        if ($events === []) {
+        if ($newEvents === [] && $pendingPostAppend === []) {
             return;
         }
 
-        $aggregateId = $aggregate->aggregateId();
         $currentPlayhead = $aggregate->playhead();
-        $expectedPlayhead = $currentPlayhead - count($events);
+        $allEvents = [...$pendingPostAppend, ...$newEvents];
+        $previousPlayhead = $currentPlayhead - count($allEvents);
 
-        try {
-            $this->eventStore->append($aggregateId, $events, $expectedPlayhead);
-        } catch (Throwable $exception) {
-            $aggregate->restoreUncommittedEvents($events);
+        if ($newEvents !== []) {
+            $expectedAppendPlayhead = $currentPlayhead - count($newEvents);
 
-            throw $exception;
+            try {
+                $this->eventStore->append($aggregateId, $newEvents, $expectedAppendPlayhead);
+            } catch (\Throwable $e) {
+                $aggregate->restoreEvents($newEvents);
+                throw $e;
+            }
+
+            $this->uncommittedPostAppend[$aggregateId] = $allEvents;
         }
 
-        if ($this->snapshotStore !== null && $this->shouldTakeSnapshot($expectedPlayhead, $currentPlayhead)) {
+        if ($this->snapshotStore !== null && $this->shouldTakeSnapshot($previousPlayhead, $currentPlayhead)) {
             $this->snapshotStore->save(new Snapshot($aggregateId, $currentPlayhead, $aggregate));
         }
 
-        $this->eventBus?->publish(...$events);
+        $this->eventBus?->publish(...$allEvents);
+
+        unset($this->uncommittedPostAppend[$aggregateId]);
     }
 
     /**
