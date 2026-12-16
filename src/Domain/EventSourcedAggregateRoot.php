@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Neutron\Domain;
+
+use Proton\Domain\AggregateRoot;
+use Proton\Event\DomainEvent;
+use ReflectionClass;
+
+abstract class EventSourcedAggregateRoot extends AggregateRoot
+{
+    private int $playhead = -1;
+
+    public function playhead(): int
+    {
+        return $this->playhead;
+    }
+
+    protected function recordThat(DomainEvent $event): void
+    {
+        $this->apply($event);
+        $this->playhead++;
+        $this->record($event);
+    }
+
+    /**
+     * @param iterable<DomainEvent> $events
+     */
+    public function replay(iterable $events): void
+    {
+        foreach ($events as $event) {
+            $this->apply($event);
+            $this->playhead++;
+        }
+    }
+
+    /**
+     * @param iterable<DomainEvent> $history
+     */
+    public static function reconstituteFromHistory(iterable $history): static
+    {
+        $instance = (new ReflectionClass(static::class))->newInstanceWithoutConstructor();
+        $instance->replay($history);
+
+        return $instance;
+    }
+
+    protected function apply(DomainEvent $event): void
+    {
+        $reflection = new ReflectionClass($this);
+        $methodName = 'apply' . (new ReflectionClass($event))->getShortName();
+
+        if ($reflection->hasMethod($methodName)) {
+            $method = $reflection->getMethod($methodName);
+            $method->invoke($this, $event);
+        }
+    }
+
+    /**
+     * @param list<DomainEvent> $events
+     */
+    public function restoreEvents(array $events): void
+    {
+        foreach ($events as $event) {
+            $this->record($event);
+        }
+    }
+}

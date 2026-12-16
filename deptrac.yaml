@@ -1,0 +1,42 @@
+deptrac:
+  paths:
+    - ./src
+
+  layers:
+    - name: Proton
+      collectors:
+        - type: classLike
+          value: ^Proton\\.*
+
+    - name: Domain
+      collectors:
+        - type: classLike
+          value: ^Neutron\\Domain\\.*
+
+    - name: EventStore
+      collectors:
+        - type: classLike
+          value: ^Neutron\\EventStore\\.*
+
+    - name: Snapshot
+      collectors:
+        - type: classLike
+          value: ^Neutron\\Snapshot\\.*
+
+    - name: Repository
+      collectors:
+        - type: classLike
+          value: ^Neutron\\Repository\\.*
+
+  ruleset:
+    Domain:
+      - Proton
+    EventStore:
+      - Proton
+    Snapshot:
+      - Domain
+    Repository:
+      - Proton
+      - Domain
+      - EventStore
+      - Snapshot
