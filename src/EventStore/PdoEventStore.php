@@ -10,6 +10,7 @@ use PDO;
 use PDOException;
 use Proton\Event\DomainEvent;
 use RuntimeException;
+use Throwable;
 
 final readonly class PdoEventStore implements EventStore
 {
@@ -31,18 +32,21 @@ final readonly class PdoEventStore implements EventStore
             default => 'BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY',
         };
 
+        $payloadType = $driver === 'mysql' ? 'LONGTEXT' : 'TEXT';
+
         $sql = sprintf(
             'CREATE TABLE IF NOT EXISTS %s (
                 id %s,
                 aggregate_id VARCHAR(191) NOT NULL,
                 playhead INT NOT NULL,
                 event_type VARCHAR(255) NOT NULL,
-                payload TEXT NOT NULL,
+                payload %s NOT NULL,
                 occurred_at VARCHAR(64) NOT NULL,
                 UNIQUE (aggregate_id, playhead)
             )',
             $this->tableName,
             $idColumn,
+            $payloadType,
         );
 
         $this->pdo->exec($sql);
@@ -88,12 +92,6 @@ final readonly class PdoEventStore implements EventStore
             if ($startedTransaction) {
                 $this->pdo->commit();
             }
-        } catch (ConcurrencyException $e) {
-            if ($startedTransaction) {
-                $this->pdo->rollBack();
-            }
-
-            throw $e;
         } catch (PDOException $e) {
             if ($startedTransaction) {
                 $this->pdo->rollBack();
@@ -105,6 +103,12 @@ final readonly class PdoEventStore implements EventStore
                     0,
                     $e,
                 );
+            }
+
+            throw $e;
+        } catch (Throwable $e) {
+            if ($startedTransaction) {
+                $this->pdo->rollBack();
             }
 
             throw $e;
