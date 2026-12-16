@@ -7,10 +7,13 @@ namespace Neutron\Tests\Integration;
 use Neutron\EventStore\ConcurrencyException;
 use Neutron\EventStore\PdoEventStore;
 use Neutron\Repository\EventSourcedRepository;
+use Neutron\Serialization\EventSerializer;
 use Neutron\Snapshot\PdoSnapshotStore;
 use Neutron\Tests\Repository\TestWallet;
 use PDO;
 use PHPUnit\Framework\TestCase;
+use Proton\Event\DomainEvent;
+use RuntimeException;
 
 final class PdoPersistenceTest extends TestCase
 {
@@ -36,12 +39,10 @@ final class PdoPersistenceTest extends TestCase
         $wallet->deposit(50);
         $repository->save($wallet);
 
-        // Snapshot powinien zostać zapisany na playhead = 1
         $snapshot = $snapshotStore->load('pdo-wallet-1');
         self::assertNotNull($snapshot);
         self::assertSame(1, $snapshot->playhead);
 
-        // Kolejne zdarzenie po snapshocie (playhead = 2)
         $wallet->deposit(75);
         $repository->save($wallet);
 
@@ -72,5 +73,45 @@ final class PdoPersistenceTest extends TestCase
 
         $this->expectException(ConcurrencyException::class);
         $repository->save($second);
+    }
+
+    public function testRollsBackTransactionWhenSerializationFailsMidBatch(): void
+    {
+        $pdo = new PDO('sqlite::memory:');
+
+        $failingSerializer = new class implements EventSerializer {
+            private int $calls = 0;
+
+            public function serialize(DomainEvent $event): string
+            {
+                $this->calls++;
+                if ($this->calls === 2) {
+                    throw new RuntimeException('Serialization failed on second event');
+                }
+
+                return '{}';
+            }
+
+            public function deserialize(string $eventClass, string $payload): DomainEvent
+            {
+                throw new RuntimeException('Not implemented');
+            }
+        };
+
+        $eventStore = new PdoEventStore($pdo, $failingSerializer);
+        $eventStore->createSchema();
+
+        $wallet = TestWallet::open('pdo-rollback', 100);
+        $wallet->deposit(50);
+
+        try {
+            $eventStore->append('pdo-rollback', $wallet->pullEvents(), -1);
+            self::fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $e) {
+            self::assertSame('Serialization failed on second event', $e->getMessage());
+        }
+
+        self::assertFalse($pdo->inTransaction());
+        self::assertSame([], $eventStore->load('pdo-rollback'));
     }
 }

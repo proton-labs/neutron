@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Neutron\Tests\Serialization;
 
+use DateTimeImmutable;
 use Neutron\Serialization\JsonEventSerializer;
 use PHPUnit\Framework\TestCase;
 use Proton\Event\DomainEvent;
@@ -11,18 +12,22 @@ use stdClass;
 
 final class JsonEventSerializerTest extends TestCase
 {
-    public function testSerializesAndDeserializesNestedValueObjectsEnumsAndStdClass(): void
+    public function testSerializesAndDeserializesNestedValueObjectsEnumsDatesWithMicrosecondsAndDefaults(): void
     {
         $serializer = new JsonEventSerializer();
 
         $meta = new stdClass();
         $meta->source = 'api';
 
+        $preciseDate = new DateTimeImmutable('2026-12-16T21:15:30.654321+00:00');
+
         $event = new OrderSubmitted(
             aggregateId: 'ord-500',
             total: new Money(1999, 'PLN'),
             status: OrderStatus::Confirmed,
             metadata: $meta,
+            occurredAt: $preciseDate,
+            priority: 'high',
         );
 
         $json = $serializer->serialize($event);
@@ -34,6 +39,8 @@ final class JsonEventSerializerTest extends TestCase
         self::assertSame('PLN', $restored->total->currency);
         self::assertSame(OrderStatus::Confirmed, $restored->status);
         self::assertSame('api', $restored->metadata->source);
+        self::assertSame('2026-12-16T21:15:30.654321+00:00', $restored->occurredAt->format('Y-m-d\TH:i:s.uP'));
+        self::assertSame('high', $restored->priority);
     }
 }
 
@@ -58,7 +65,9 @@ final readonly class OrderSubmitted extends DomainEvent
         public Money $total,
         public OrderStatus $status,
         public stdClass $metadata,
+        ?DateTimeImmutable $occurredAt = null,
+        public string $priority = 'normal',
     ) {
-        parent::__construct($aggregateId);
+        parent::__construct($aggregateId, $occurredAt);
     }
 }
