@@ -109,6 +109,79 @@ final class EventSourcedRepositoryTest extends TestCase
         $this->expectException(ConcurrencyException::class);
         $repository->save($processB);
     }
+
+    public function testRestoresPendingEventsOnAggregateWhenAppendFails(): void
+    {
+        $eventStore = new InMemoryEventStore();
+
+        /** @var EventSourcedRepository<TestWallet> $repository */
+        $repository = new EventSourcedRepository(TestWallet::class, $eventStore);
+
+        $wallet = TestWallet::open('wallet-retry', 100);
+        $repository->save($wallet);
+
+        $stale = $repository->load('wallet-retry');
+        $fresh = $repository->load('wallet-retry');
+
+        $fresh->deposit(50);
+        $repository->save($fresh);
+
+        $stale->deposit(25);
+
+        try {
+            $repository->save($stale);
+            self::fail('Expected ConcurrencyException was not thrown.');
+        } catch (ConcurrencyException) {
+        }
+
+        self::assertCount(1, $stale->pullEvents());
+    }
+
+    public function testRetriesSnapshotAndPublishWithoutReAppendingWhenEventBusFails(): void
+    {
+        $eventStore = new InMemoryEventStore();
+        $snapshotStore = new InMemorySnapshotStore();
+        $shouldFail = true;
+
+        $flakyBus = new class($shouldFail) implements \Proton\Event\EventBus {
+            public int $publishedCount = 0;
+
+            public function __construct(private bool &$shouldFail) {}
+
+            public function publish(DomainEvent ...$events): void
+            {
+                if ($this->shouldFail) {
+                    throw new \RuntimeException('Broker unavailable');
+                }
+
+                $this->publishedCount += count($events);
+            }
+        };
+
+        /** @var EventSourcedRepository<TestWallet> $repository */
+        $repository = new EventSourcedRepository(
+            aggregateClass: TestWallet::class,
+            eventStore: $eventStore,
+            eventBus: $flakyBus,
+            snapshotStore: $snapshotStore,
+            snapshotInterval: 1,
+        );
+
+        $wallet = TestWallet::open('wallet-flaky', 100);
+
+        try {
+            $repository->save($wallet);
+            self::fail('Expected RuntimeException was not thrown.');
+        } catch (\RuntimeException $e) {
+            self::assertSame('Broker unavailable', $e->getMessage());
+        }
+
+        $shouldFail = false;
+        $repository->save($wallet);
+
+        self::assertSame(1, $flakyBus->publishedCount);
+        self::assertCount(1, $eventStore->load('wallet-flaky'));
+    }
 }
 
 final readonly class WalletCreated extends DomainEvent
