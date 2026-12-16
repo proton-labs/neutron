@@ -12,7 +12,7 @@ use Proton\Event\DomainEvent;
 use RuntimeException;
 use Throwable;
 
-final readonly class PdoEventStore implements EventStore
+final readonly class PdoEventStore implements GlobalStreamEventStore
 {
     public function __construct(
         private PDO $pdo,

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Neutron\Projection;
 
+use InvalidArgumentException;
 use Neutron\EventStore\EventStore;
+use Neutron\EventStore\GlobalStreamEventStore;
 use Proton\Event\DomainEvent;
 
 final readonly class ProjectionManager
@@ -15,6 +17,14 @@ final readonly class ProjectionManager
 
     public function rebuildAll(Projector $projector): void
     {
+        if (!$this->eventStore instanceof GlobalStreamEventStore) {
+            throw new InvalidArgumentException(sprintf(
+                'EventStore "%s" must implement %s to support rebuildAll().',
+                $this->eventStore::class,
+                GlobalStreamEventStore::class,
+            ));
+        }
+
         $projector->reset();
         $this->projectEvents($projector, $this->eventStore->loadAll());
     }

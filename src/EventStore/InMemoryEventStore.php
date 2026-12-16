@@ -6,7 +6,7 @@ namespace Neutron\EventStore;
 
 use Proton\Event\DomainEvent;
 
-final class InMemoryEventStore implements EventStore
+final class InMemoryEventStore implements GlobalStreamEventStore
 {
     /** @var array<string, list<DomainEvent>> */
     private array $streams = [];

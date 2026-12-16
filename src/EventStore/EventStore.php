@@ -18,9 +18,4 @@ interface EventStore
      * @return list<DomainEvent>
      */
     public function load(string $aggregateId, int $fromPlayhead = 0): array;
-
-    /**
-     * @return iterable<DomainEvent>
-     */
-    public function loadAll(): iterable;
 }
