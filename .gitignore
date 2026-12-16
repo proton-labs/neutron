@@ -1,0 +1,5 @@
+/vendor/
+.phpunit.result.cache
+.phpstan.cache
+.deptrac.cache
+.DS_Store
